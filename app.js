@@ -480,7 +480,7 @@
 
   async function savePosition() {
     const entry = currentEntry();
-    if (!entry || !audio.src || audio.ended || !Number.isFinite(audio.currentTime)) return;
+    if (!entry || audio.dataset.entryId !== entry.id || !audio.src || audio.ended || !Number.isFinite(audio.currentTime)) return;
     const position = Math.max(0, audio.currentTime);
     entry.position = position;
     entry.completed = false;
