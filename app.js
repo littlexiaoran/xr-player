@@ -12,6 +12,7 @@
   const playerPanel = $('#playerPanel');
   const renameDialog = $('#renameDialog');
   const confirmDialog = $('#confirmDialog');
+  const timerDialog = $('#timerDialog');
 
   const DB_NAME = 'xr-player';
   const STORE_ENTRIES = 'entries';
@@ -41,6 +42,8 @@
   let isImporting = false;
   let renameEntryId = null;
   let confirmCallback = null;
+  let sleepTimerEnd = 0;
+  let sleepTimerInterval = 0;
 
   if (!Number.isFinite(settings.speed) || ![0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(settings.speed)) settings.speed = 1;
   if (!Number.isFinite(settings.volume) || settings.volume < 0 || settings.volume > 1) settings.volume = 1;
@@ -767,6 +770,60 @@
     volumeSlider.value = String(audio.volume);
   }
 
+  function formatCountdown(milliseconds) {
+    const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return hours
+      ? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+      : `${minutes}:${String(seconds).padStart(2, '0')}`;
+  }
+
+  function updateTimerUI() {
+    const remaining = Math.max(0, sleepTimerEnd - Date.now());
+    const active = sleepTimerEnd > 0 && remaining > 0;
+    const countdown = active ? formatCountdown(remaining) : '';
+    $('#timerButton').classList.toggle('is-active', active);
+    $('#timerButtonLabel').textContent = active ? `${countdown} 后关闭` : '定时关闭';
+    $('#timerButton').setAttribute('aria-label', active ? `定时关闭，剩余 ${countdown}` : '设置定时关闭');
+    $('#timerButton').title = active ? `剩余 ${countdown}，点击修改或取消` : '定时关闭';
+    $('#timerStatus').textContent = active ? `将在 ${countdown} 后暂停播放。` : '选择倒计时，到点后自动暂停播放。';
+    $('#cancelTimerButton').hidden = !active;
+  }
+
+  function clearSleepTimer(notify = false) {
+    clearInterval(sleepTimerInterval);
+    sleepTimerInterval = 0;
+    sleepTimerEnd = 0;
+    updateTimerUI();
+    if (notify) showToast('已取消定时关闭');
+  }
+
+  function startSleepTimer(minutes) {
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+      showToast('请输入 1 到 1440 之间的整数分钟');
+      return;
+    }
+    clearInterval(sleepTimerInterval);
+    sleepTimerEnd = Date.now() + minutes * 60 * 1000;
+    updateTimerUI();
+    sleepTimerInterval = setInterval(updateSleepTimer, 1000);
+    timerDialog.close();
+    showToast(`已设置 ${minutes} 分钟后关闭`);
+  }
+
+  function updateSleepTimer() {
+    if (!sleepTimerEnd) return;
+    if (Date.now() >= sleepTimerEnd) {
+      clearSleepTimer();
+      audio.pause();
+      showToast('定时关闭已暂停播放');
+      return;
+    }
+    updateTimerUI();
+  }
+
   document.querySelectorAll('.import-trigger').forEach((button) => {
     button.addEventListener('click', () => {
       if (isImporting) return;
@@ -873,6 +930,21 @@
   $('#expandPlayerButton').addEventListener('click', openPlayer);
   $('#closePlayerButton').addEventListener('click', closePlayer);
   $('#renameCurrentButton').addEventListener('click', () => currentEntryId && openRename(currentEntryId));
+  $('#timerButton').addEventListener('click', () => {
+    updateTimerUI();
+    timerDialog.showModal();
+  });
+  document.querySelectorAll('[data-timer-minutes]').forEach((button) => {
+    button.addEventListener('click', () => startSleepTimer(Number(button.dataset.timerMinutes)));
+  });
+  $('#customTimerForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    startSleepTimer(Number($('#customTimerInput').value));
+  });
+  $('#cancelTimerButton').addEventListener('click', () => {
+    clearSleepTimer(true);
+    timerDialog.close();
+  });
 
   seekSlider.addEventListener('pointerdown', () => {
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
@@ -1003,7 +1075,7 @@
     confirmDialog.close();
     if (callback) await callback();
   });
-  [renameDialog, confirmDialog].forEach((dialog) => {
+  [renameDialog, confirmDialog, timerDialog].forEach((dialog) => {
     dialog.addEventListener('click', (event) => {
       if (event.target !== dialog) return;
       const rect = dialog.getBoundingClientRect();
@@ -1013,6 +1085,7 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) savePosition();
+    updateSleepTimer();
   });
   window.addEventListener('pagehide', savePosition);
   window.addEventListener('beforeunload', () => {

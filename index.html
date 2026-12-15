@@ -32,6 +32,7 @@
     <symbol id="icon-chevron-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
     <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="icon-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></symbol>
   </svg>
 
   <div class="app-shell">
@@ -160,6 +161,9 @@
           </div>
 
           <div class="player-actions">
+            <button id="timerButton" class="button button-quiet" type="button" aria-label="设置定时关闭" title="定时关闭">
+              <svg><use href="#icon-timer"/></svg><span id="timerButtonLabel">定时关闭</span>
+            </button>
             <span id="resumeStatus"><svg><use href="#icon-check"/></svg>已自动记住播放位置</span>
           </div>
         </div>
@@ -192,6 +196,26 @@
       <input id="renameInput" class="text-input" type="text" maxlength="120" required autocomplete="off">
       <div class="dialog-actions"><button class="button button-quiet dialog-close" type="button">取消</button><button class="button button-primary" type="submit">保存名称</button></div>
     </form>
+  </dialog>
+
+  <dialog id="timerDialog" class="dialog">
+    <div class="dialog-heading"><h2>定时关闭</h2><button class="icon-button dialog-close" type="button" aria-label="关闭"><svg><use href="#icon-x"/></svg></button></div>
+    <p id="timerStatus">选择倒计时，到点后自动暂停播放。</p>
+    <div class="timer-presets">
+      <button class="button button-quiet" type="button" data-timer-minutes="15">15 分钟</button>
+      <button class="button button-quiet" type="button" data-timer-minutes="30">30 分钟</button>
+      <button class="button button-quiet" type="button" data-timer-minutes="45">45 分钟</button>
+      <button class="button button-quiet" type="button" data-timer-minutes="60">60 分钟</button>
+    </div>
+    <form id="customTimerForm" class="timer-custom-form">
+      <label class="field-label" for="customTimerInput">自定义时间</label>
+      <div class="timer-input-row">
+        <input id="customTimerInput" class="text-input" type="number" min="1" max="1440" step="1" value="20" required inputmode="numeric">
+        <span>分钟</span>
+        <button class="button button-primary" type="submit">开始</button>
+      </div>
+    </form>
+    <div class="dialog-actions"><button id="cancelTimerButton" class="button button-quiet" type="button" hidden>取消定时</button><button class="button button-primary dialog-close" type="button">完成</button></div>
   </dialog>
 
   <dialog id="confirmDialog" class="dialog">
