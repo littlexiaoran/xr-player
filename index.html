@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#181818">
+  <title>XR播放器 · XR Player</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg class="svg-definitions" aria-hidden="true">
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="icon-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path class="fill-icon" d="M8 5.8v12.4a1 1 0 0 0 1.52.85l9.1-6.2a1 1 0 0 0 0-1.7l-9.1-6.2A1 1 0 0 0 8 5.8Z"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path class="fill-icon" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
+    <symbol id="icon-previous" viewBox="0 0 24 24"><path class="fill-icon" d="M6 5h2v14H6zM18 6.2v11.6a1 1 0 0 1-1.56.83l-8.2-5.8a1 1 0 0 1 0-1.66l8.2-5.8A1 1 0 0 1 18 6.2Z"/></symbol>
+    <symbol id="icon-next" viewBox="0 0 24 24"><path class="fill-icon" d="M16 5h2v14h-2zM6 6.2v11.6a1 1 0 0 0 1.56.83l8.2-5.8a1 1 0 0 0 0-1.66l-8.2-5.8A1 1 0 0 0 6 6.2Z"/></symbol>
+    <symbol id="icon-rewind" viewBox="0 0 24 24"><path d="M5 8V4m0 0h4M5 4l3 3M5.3 9a8 8 0 1 1-.3 5"/><text x="7.5" y="16" font-size="8" fill="currentColor" stroke="none">10</text></symbol>
+    <symbol id="icon-forward" viewBox="0 0 24 24"><path d="M19 8V4m0 0h-4m4 0-3 3m2.7 2a8 8 0 1 0 .3 5"/><text x="7.5" y="16" font-size="8" fill="currentColor" stroke="none">10</text></symbol>
+    <symbol id="icon-shuffle" viewBox="0 0 24 24"><path d="M4 7h2.5c4.5 0 6.5 10 11 10H20m-3-3 3 3-3 3M4 17h2.5c1.7 0 3-1.4 4.2-3.2M14 8.5c1-1 2-1.5 3.5-1.5H20m-3-3 3 3-3 3"/></symbol>
+    <symbol id="icon-repeat" viewBox="0 0 24 24"><path d="m17 3 3 3-3 3M4 10V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3m13-1v1a3 3 0 0 1-3 3H4"/></symbol>
+    <symbol id="icon-repeat-one" viewBox="0 0 24 24"><path d="m17 3 3 3-3 3M4 10V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3m13-1v1a3 3 0 0 1-3 3H4"/><text x="10" y="15" font-size="8" fill="currentColor" stroke="none">1</text></symbol>
+    <symbol id="icon-volume" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4Zm12-1a5 5 0 0 1 0 6m2-8a8 8 0 0 1 0 10"/></symbol>
+    <symbol id="icon-muted" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4Zm12-1 5 6m0-6-5 6"/></symbol>
+    <symbol id="icon-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12M9 9l10-2"/><ellipse cx="6.5" cy="18" rx="2.5" ry="2"/><ellipse cx="16.5" cy="16" rx="2.5" ry="2"/></symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24"><circle class="fill-icon" cx="5" cy="12" r="1.5"/><circle class="fill-icon" cx="12" cy="12" r="1.5"/><circle class="fill-icon" cx="19" cy="12" r="1.5"/></symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l3.5-.7L19 7.8a1.8 1.8 0 0 0 0-2.6l-.2-.2a1.8 1.8 0 0 0-2.6 0L4.7 16.5 4 20Z"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></symbol>
+    <symbol id="icon-restart" viewBox="0 0 24 24"><path d="M4 8V4m0 0h4M4 4l3 3a8 8 0 1 1-2 5"/></symbol>
+    <symbol id="icon-chevron-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="icon-chevron-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand-mark" aria-hidden="true"><svg><use href="#icon-music"/></svg></div>
+      <div class="brand-copy">
+        <h1>XR播放器</h1>
+        <p id="librarySummary">XR Player · 本地收听，自动记住进度</p>
+      </div>
+      <button class="button button-primary import-trigger" type="button">
+        <svg><use href="#icon-plus"/></svg><span class="import-label">导入音频</span>
+      </button>
+    </header>
+
+    <main class="workspace">
+      <section class="library-panel" aria-label="历史音频">
+        <div class="library-heading">
+          <h2>历史音频</h2>
+          <span id="entryCount">0 个</span>
+        </div>
+        <div class="library-tools">
+          <label class="search-box">
+            <svg><use href="#icon-search"/></svg>
+            <input id="searchInput" type="search" placeholder="搜索音频名称" autocomplete="off">
+          </label>
+          <select id="sortSelect" class="sort-select" aria-label="历史音频排序方式">
+            <option value="recent">最近播放</option>
+            <option value="added">最近导入</option>
+            <option value="name">名称排序</option>
+          </select>
+        </div>
+        <div id="historyList" class="history-list"></div>
+        <div id="emptyState" class="empty-state">
+          <div class="empty-icon"><svg><use href="#icon-folder"/></svg></div>
+          <h3 id="emptyTitle">还没有音频</h3>
+          <p id="emptyDescription">导入后，音频和每条播放进度都会保存在当前浏览器中。</p>
+          <button class="button button-secondary import-trigger" type="button">
+            <svg><use href="#icon-plus"/></svg><span class="import-label">选择本地音频</span>
+          </button>
+        </div>
+        <div class="library-footer">
+          <span id="storageText">仅保存在此浏览器</span>
+          <button id="clearHistoryButton" class="text-button" type="button">清空历史</button>
+        </div>
+      </section>
+
+      <section id="playerPanel" class="player-panel" aria-label="完整播放面板">
+        <div class="player-topbar">
+          <button id="closePlayerButton" class="icon-button mobile-only" type="button" aria-label="返回历史列表">
+            <svg><use href="#icon-chevron-left"/></svg>
+          </button>
+          <span>正在播放</span>
+          <button id="renameCurrentButton" class="icon-button" type="button" aria-label="重命名当前音频">
+            <svg><use href="#icon-edit"/></svg>
+          </button>
+        </div>
+
+        <div id="playerEmpty" class="player-empty">
+          <div class="empty-icon"><svg><use href="#icon-music"/></svg></div>
+          <h2>选择一个音频</h2>
+          <p>从历史列表继续收听，或导入一个新音频。</p>
+          <button class="button button-secondary import-trigger" type="button">
+            <svg><use href="#icon-plus"/></svg><span class="import-label">导入音频</span>
+          </button>
+        </div>
+
+        <div id="playerContent" class="player-content" hidden>
+          <div id="largeArtwork" class="large-artwork" aria-hidden="true">
+            <svg><use href="#icon-music"/></svg>
+            <div class="artwork-bars"><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="track-heading">
+            <h2 id="currentTitle"></h2>
+            <p id="originalFileName"></p>
+          </div>
+
+          <div class="seek-section">
+            <div class="seek-control">
+              <div class="seek-rail" aria-hidden="true">
+                <div id="bufferedFill" class="buffered-fill"></div>
+                <div id="playedFill" class="played-fill"></div>
+              </div>
+              <input id="seekSlider" type="range" min="0" max="1000" value="0" step="1" aria-label="拖动当前播放位置">
+            </div>
+            <div class="time-row"><span id="currentTime">0:00</span><span id="remainingTime">-0:00</span></div>
+          </div>
+
+          <div class="main-controls">
+            <button id="shuffleButton" class="icon-button mode-button" type="button" aria-label="随机播放" aria-pressed="false">
+              <svg><use href="#icon-shuffle"/></svg><span class="mode-dot"></span>
+            </button>
+            <button id="previousButton" class="icon-button skip-button" type="button" aria-label="上一首">
+              <svg><use href="#icon-previous"/></svg>
+            </button>
+            <button id="mainPlayButton" class="main-play-button" type="button" aria-label="播放">
+              <svg><use data-play-icon href="#icon-play"/></svg>
+            </button>
+            <button id="nextButton" class="icon-button skip-button" type="button" aria-label="下一首">
+              <svg><use href="#icon-next"/></svg>
+            </button>
+            <button id="repeatButton" class="icon-button mode-button" type="button" aria-label="顺序播放">
+              <svg><use id="repeatIcon" href="#icon-repeat"/></svg><span class="mode-dot"></span>
+            </button>
+          </div>
+
+          <div class="quick-controls">
+            <button id="rewindButton" class="button button-quiet" type="button"><svg><use href="#icon-rewind"/></svg><span>快退 10 秒</span></button>
+            <button id="forwardButton" class="button button-quiet" type="button"><svg><use href="#icon-forward"/></svg><span>快进 10 秒</span></button>
+          </div>
+
+          <div class="sound-controls">
+            <div class="volume-control">
+              <button id="muteButton" class="icon-button" type="button" aria-label="静音"><svg><use id="volumeIcon" href="#icon-volume"/></svg></button>
+              <input id="volumeSlider" type="range" min="0" max="1" value="1" step="0.01" aria-label="音量">
+            </div>
+            <label class="speed-control">倍速
+              <select id="speedSelect" aria-label="播放速度">
+                <option value="0.5">0.5×</option>
+                <option value="0.75">0.75×</option>
+                <option value="1" selected>1.0×</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.5">1.5×</option>
+                <option value="1.75">1.75×</option>
+                <option value="2">2.0×</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="player-actions">
+            <button id="restartButton" class="text-button" type="button"><svg><use href="#icon-restart"/></svg>从头重新播放</button>
+            <span id="resumeStatus"><svg><use href="#icon-check"/></svg>已自动记住播放位置</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="miniPlayer" class="mini-player" hidden>
+    <button id="expandPlayerButton" class="mini-track" type="button" aria-label="展开完整播放面板">
+      <span class="mini-artwork"><svg><use href="#icon-music"/></svg></span>
+      <span class="mini-copy"><strong id="miniTitle"></strong><span id="miniTime">0:00 / 0:00</span></span>
+      <svg class="expand-icon"><use href="#icon-chevron-up"/></svg>
+    </button>
+    <div class="mini-controls">
+      <button id="miniRewindButton" class="icon-button" type="button" aria-label="快退 10 秒"><svg><use href="#icon-rewind"/></svg></button>
+      <button id="miniPlayButton" class="mini-play-button" type="button" aria-label="播放"><svg><use data-play-icon href="#icon-play"/></svg></button>
+      <button id="miniForwardButton" class="icon-button" type="button" aria-label="快进 10 秒"><svg><use href="#icon-forward"/></svg></button>
+    </div>
+    <div class="mini-progress"><div id="miniProgressFill"></div></div>
+  </div>
+
+  <input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.flac" multiple hidden>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="renameDialog" class="dialog">
+    <form id="renameForm">
+      <div class="dialog-heading"><h2>重命名音频</h2><button class="icon-button dialog-close" type="button" aria-label="关闭"><svg><use href="#icon-x"/></svg></button></div>
+      <p>只修改当前条目，不影响其他相同音频。</p>
+      <label class="field-label" for="renameInput">音频名称</label>
+      <input id="renameInput" class="text-input" type="text" maxlength="120" required autocomplete="off">
+      <div class="dialog-actions"><button class="button button-quiet dialog-close" type="button">取消</button><button class="button button-primary" type="submit">保存名称</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmDialog" class="dialog">
+    <div class="dialog-heading"><h2 id="confirmTitle">确认操作</h2><button class="icon-button dialog-close" type="button" aria-label="关闭"><svg><use href="#icon-x"/></svg></button></div>
+    <p id="confirmMessage"></p>
+    <div class="dialog-actions"><button class="button button-quiet dialog-close" type="button">取消</button><button id="confirmActionButton" class="button button-danger" type="button">确认删除</button></div>
+  </dialog>
+
+  <audio id="audio" preload="metadata"></audio>
+  <script src="app.js"></script>
+</body>
+</html>
