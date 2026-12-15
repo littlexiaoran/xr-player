@@ -13,6 +13,7 @@
   const renameDialog = $('#renameDialog');
   const confirmDialog = $('#confirmDialog');
   const timerDialog = $('#timerDialog');
+  const locateDialog = $('#locateDialog');
 
   const DB_NAME = 'xr-player';
   const STORE_ENTRIES = 'entries';
@@ -37,6 +38,10 @@
   let playAfterLoad = false;
   let isScrubbing = false;
   let scrubValue = 0;
+  let scrubOrigin = 0;
+  let activeSeekPointer = null;
+  let suppressSeekChange = false;
+  let seekUndoStack = [];
   let lastPositionSave = 0;
   let toastTimer = 0;
   let isImporting = false;
@@ -530,6 +535,8 @@
       return;
     }
 
+    cancelScrubbing();
+    clearSeekUndo();
     audio.pause();
     if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
     currentObjectUrl = URL.createObjectURL(fileRecord.blob);
@@ -595,6 +602,55 @@
     else audio.pause();
   }
 
+  function updateSeekActions() {
+    $('#trackHeading').classList.toggle('is-scrubbing', isScrubbing);
+    $('#seekActions').hidden = !isScrubbing;
+    $('#undoSeekButton').disabled = seekUndoStack.length === 0;
+  }
+
+  function clearSeekUndo() {
+    seekUndoStack = [];
+    $('#undoSeekButton').disabled = true;
+  }
+
+  function clearSeekActionTarget() {
+    document.querySelectorAll('[data-seek-action]').forEach((button) => button.classList.remove('is-targeted'));
+  }
+
+  function seekActionAtPoint(clientX, clientY) {
+    return document.elementFromPoint(clientX, clientY)?.closest('[data-seek-action]')?.dataset.seekAction || '';
+  }
+
+  function updateSeekActionTarget(event) {
+    if (!isScrubbing || event.pointerId !== activeSeekPointer) return;
+    const action = seekActionAtPoint(event.clientX, event.clientY);
+    document.querySelectorAll('[data-seek-action]').forEach((button) => {
+      button.classList.toggle('is-targeted', button.dataset.seekAction === action);
+    });
+  }
+
+  function finishScrubbing() {
+    isScrubbing = false;
+    activeSeekPointer = null;
+    clearSeekActionTarget();
+    updateSeekActions();
+  }
+
+  function cancelScrubbing() {
+    finishScrubbing();
+    updateSeekUI();
+  }
+
+  function openLocateDialog(position) {
+    const totalSeconds = Math.max(0, Math.floor(position));
+    $('#locateHours').value = String(Math.floor(totalSeconds / 3600));
+    $('#locateMinutes').value = String(Math.floor((totalSeconds % 3600) / 60));
+    $('#locateSeconds').value = String(totalSeconds % 60);
+    $('#locateError').hidden = true;
+    locateDialog.showModal();
+    $('#locateHours').focus();
+  }
+
   function openPlayer() {
     if (!currentEntryId) return;
     playerPanel.classList.add('is-open');
@@ -602,23 +658,32 @@
   }
 
   function closePlayer() {
+    cancelScrubbing();
+    clearSeekUndo();
     playerPanel.classList.remove('is-open');
     document.body.classList.remove('overlay-open');
   }
 
-  function seekTo(position) {
+  function seekTo(position, { recordUndo = true, undoPosition } = {}) {
     if (!currentEntryId || !audio.src) return;
     const duration = Number.isFinite(audio.duration) ? audio.duration : entryDuration(currentEntry());
     const next = Math.max(0, Math.min(position, duration || position));
+    const previous = Number.isFinite(undoPosition) ? undoPosition : audio.currentTime;
+    if (recordUndo && Number.isFinite(previous) && Math.abs(previous - next) > 0.05) seekUndoStack.push(previous);
     audio.currentTime = next;
     const entry = currentEntry();
     if (entry) {
       entry.position = next;
       entry.completed = false;
     }
-    isScrubbing = false;
+    finishScrubbing();
     updateSeekUI();
     savePosition();
+  }
+
+  function undoSeek() {
+    if (!seekUndoStack.length) return;
+    seekTo(seekUndoStack.pop(), { recordUndo: false });
   }
 
   function seekBy(offset) {
@@ -702,6 +767,8 @@
     currentEntryId = null;
     loadVersion += 1;
     playAfterLoad = false;
+    cancelScrubbing();
+    clearSeekUndo();
     audio.pause();
     audio.removeAttribute('src');
     audio.removeAttribute('data-entry-id');
@@ -946,16 +1013,19 @@
     timerDialog.close();
   });
 
-  seekSlider.addEventListener('pointerdown', () => {
+  seekSlider.addEventListener('pointerdown', (event) => {
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
     if (!duration) return;
     isScrubbing = true;
+    activeSeekPointer = event.pointerId;
+    scrubOrigin = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
     scrubValue = Number(seekSlider.value) / 1000 * duration;
+    updateSeekActions();
   });
   seekSlider.addEventListener('input', () => {
+    if (suppressSeekChange) return;
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
     if (!duration) return;
-    isScrubbing = true;
     scrubValue = Number(seekSlider.value) / 1000 * duration;
     $('#playedFill').style.width = `${Number(seekSlider.value) / 10}%`;
     $('#miniProgressFill').style.width = `${Number(seekSlider.value) / 10}%`;
@@ -964,10 +1034,41 @@
     $('#miniTime').textContent = `${formatTime(scrubValue)} / ${formatTime(duration)}`;
   });
   seekSlider.addEventListener('change', () => {
+    if (suppressSeekChange) return;
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
     if (!duration) return;
     seekTo(Number(seekSlider.value) / 1000 * duration);
   });
+  document.addEventListener('pointermove', updateSeekActionTarget, true);
+  document.addEventListener('pointerup', (event) => {
+    if (!isScrubbing || event.pointerId !== activeSeekPointer) return;
+    const action = seekActionAtPoint(event.clientX, event.clientY);
+    suppressSeekChange = true;
+    event.preventDefault();
+    if (action === 'cancel') {
+      cancelScrubbing();
+    } else if (action === 'locate') {
+      const position = scrubValue;
+      cancelScrubbing();
+      openLocateDialog(position);
+    } else if (action === 'undo') {
+      cancelScrubbing();
+      undoSeek();
+    } else {
+      seekTo(scrubValue, { undoPosition: scrubOrigin });
+    }
+    setTimeout(() => {
+      suppressSeekChange = false;
+    }, 0);
+  }, true);
+  document.addEventListener('pointercancel', (event) => {
+    if (!isScrubbing || event.pointerId !== activeSeekPointer) return;
+    suppressSeekChange = true;
+    cancelScrubbing();
+    setTimeout(() => {
+      suppressSeekChange = false;
+    }, 0);
+  }, true);
 
   $('#shuffleButton').addEventListener('click', () => {
     settings.shuffle = !settings.shuffle;
@@ -1066,6 +1167,31 @@
     }
   });
   $('#renameInput').addEventListener('input', () => $('#renameInput').setCustomValidity(''));
+  $('#locateForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const hours = Number($('#locateHours').value);
+    const minutes = Number($('#locateMinutes').value);
+    const seconds = Number($('#locateSeconds').value);
+    const position = hours * 3600 + minutes * 60 + seconds;
+    const duration = Number.isFinite(audio.duration) ? audio.duration : entryDuration(currentEntry());
+    if (!duration) {
+      $('#locateError').textContent = '当前音频暂时无法定位';
+      $('#locateError').hidden = false;
+      return;
+    }
+    if (position > duration) {
+      $('#locateError').textContent = `不能超过音频总时长 ${formatTime(duration)}`;
+      $('#locateError').hidden = false;
+      return;
+    }
+    locateDialog.close();
+    seekTo(position);
+  });
+  document.querySelectorAll('#locateForm input').forEach((input) => {
+    input.addEventListener('input', () => {
+      $('#locateError').hidden = true;
+    });
+  });
   document.querySelectorAll('.dialog-close').forEach((button) => {
     button.addEventListener('click', () => button.closest('dialog').close());
   });
@@ -1075,7 +1201,7 @@
     confirmDialog.close();
     if (callback) await callback();
   });
-  [renameDialog, confirmDialog, timerDialog].forEach((dialog) => {
+  [renameDialog, confirmDialog, timerDialog, locateDialog].forEach((dialog) => {
     dialog.addEventListener('click', (event) => {
       if (event.target !== dialog) return;
       const rect = dialog.getBoundingClientRect();

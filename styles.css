@@ -129,15 +129,20 @@ svg text { font-family: inherit; font-weight: 700; }
 .large-artwork.is-playing .artwork-bars i:nth-child(4) { animation-delay: -100ms; }
 .large-artwork.is-playing .artwork-bars i:nth-child(5) { animation-delay: -500ms; }
 @keyframes artwork-bar { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
-.track-heading { width: 100%; text-align: center; }
+.track-heading { width: 100%; min-height: 53px; text-align: center; }
+.track-heading.is-scrubbing h2, .track-heading.is-scrubbing p { display: none; }
 .track-heading h2 { margin: 0; overflow: hidden; font-size: 22px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .track-heading p { margin: 7px 0 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.seek-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 8px; min-height: 53px; }
+.seek-actions .button { min-width: 0; min-height: 40px; padding: 0 10px; }
+.seek-actions .button.is-targeted { background: #555555; color: var(--text); }
+.seek-actions .button:disabled { cursor: default; opacity: .4; }
 .seek-section { width: 100%; margin-top: 30px; }
 .seek-control { position: relative; width: 100%; height: 30px; }
 .seek-rail { position: absolute; top: 13px; right: 0; left: 0; height: 4px; overflow: hidden; border-radius: 4px; corner-shape: squircle; background: #505050; pointer-events: none; }
 .buffered-fill, .played-fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: #737373; }
 .played-fill { background: #ededed; }
-.seek-control input { position: absolute; inset: 0; width: 100%; height: 30px; margin: 0; appearance: none; -webkit-appearance: none; border: 0; outline: 0; background: transparent; cursor: pointer; }
+.seek-control input { position: absolute; inset: 0; width: 100%; height: 30px; margin: 0; appearance: none; -webkit-appearance: none; border: 0; outline: 0; background: transparent; cursor: pointer; touch-action: none; }
 .seek-control input::-webkit-slider-runnable-track { height: 30px; background: transparent; }
 .seek-control input::-moz-range-track { height: 30px; background: transparent; }
 .seek-control input::-webkit-slider-thumb { width: 15px; height: 15px; margin-top: 7.5px; appearance: none; -webkit-appearance: none; border: 0; border-radius: 50%; background: #f2f2f2; }
@@ -204,6 +209,10 @@ svg text { font-family: inherit; font-weight: 700; }
 .timer-input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
 .timer-input-row .text-input { min-width: 0; }
 .timer-input-row > span { color: var(--muted); font-size: 13px; }
+.locate-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.locate-fields label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
+.locate-fields .text-input { min-width: 0; text-align: center; }
+.dialog .form-error { margin-bottom: 0; color: #eeeeee; }
 
 @media (max-width: 799px) {
   .app-shell { padding: 20px 14px calc(120px + env(safe-area-inset-bottom)); }

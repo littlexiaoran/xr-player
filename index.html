@@ -103,9 +103,14 @@
             <svg><use href="#icon-music"/></svg>
             <div class="artwork-bars"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
-          <div class="track-heading">
+          <div id="trackHeading" class="track-heading">
             <h2 id="currentTitle"></h2>
             <p id="originalFileName"></p>
+            <div id="seekActions" class="seek-actions" hidden>
+              <button class="button button-quiet" type="button" data-seek-action="cancel">取消</button>
+              <button class="button button-quiet" type="button" data-seek-action="locate">定位</button>
+              <button id="undoSeekButton" class="button button-quiet" type="button" data-seek-action="undo" disabled>撤销</button>
+            </div>
           </div>
 
           <div class="seek-section">
@@ -216,6 +221,20 @@
       </div>
     </form>
     <div class="dialog-actions"><button id="cancelTimerButton" class="button button-quiet" type="button" hidden>取消定时</button><button class="button button-primary dialog-close" type="button">完成</button></div>
+  </dialog>
+
+  <dialog id="locateDialog" class="dialog">
+    <form id="locateForm">
+      <div class="dialog-heading"><h2>定位到指定时间</h2><button class="icon-button dialog-close" type="button" aria-label="关闭"><svg><use href="#icon-x"/></svg></button></div>
+      <p>输入时、分、秒，确认后跳转到该时间。</p>
+      <div class="locate-fields">
+        <label>时<input id="locateHours" class="text-input" type="number" min="0" max="999" step="1" value="0" required inputmode="numeric"></label>
+        <label>分<input id="locateMinutes" class="text-input" type="number" min="0" max="59" step="1" value="0" required inputmode="numeric"></label>
+        <label>秒<input id="locateSeconds" class="text-input" type="number" min="0" max="59" step="1" value="0" required inputmode="numeric"></label>
+      </div>
+      <p id="locateError" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button class="button button-quiet dialog-close" type="button">取消</button><button class="button button-primary" type="submit">定位</button></div>
+    </form>
   </dialog>
 
   <dialog id="confirmDialog" class="dialog">
