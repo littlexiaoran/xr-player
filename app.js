@@ -618,7 +618,17 @@
   }
 
   function seekActionAtPoint(clientX, clientY) {
-    return document.elementFromPoint(clientX, clientY)?.closest('[data-seek-action]')?.dataset.seekAction || '';
+    const buttons = [...document.querySelectorAll('[data-seek-action]')];
+    const panelTop = playerPanel.getBoundingClientRect().top;
+    if (clientY < panelTop) return '';
+    const rects = buttons.map((button) => button.getBoundingClientRect());
+    for (let index = 0; index < buttons.length; index += 1) {
+      const rect = rects[index];
+      const left = index === 0 ? rect.left : (rects[index - 1].right + rect.left) / 2;
+      const right = index === rects.length - 1 ? rect.right : (rect.right + rects[index + 1].left) / 2;
+      if (clientX >= left && clientX <= right && clientY <= rect.bottom) return buttons[index].dataset.seekAction;
+    }
+    return '';
   }
 
   function updateSeekActionTarget(event) {
@@ -1048,7 +1058,7 @@
     if (action === 'cancel') {
       cancelScrubbing();
     } else if (action === 'locate') {
-      const position = scrubValue;
+      const position = scrubOrigin;
       cancelScrubbing();
       openLocateDialog(position);
     } else if (action === 'undo') {

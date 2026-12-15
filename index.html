@@ -228,9 +228,9 @@
       <div class="dialog-heading"><h2>定位到指定时间</h2><button class="icon-button dialog-close" type="button" aria-label="关闭"><svg><use href="#icon-x"/></svg></button></div>
       <p>输入时、分、秒，确认后跳转到该时间。</p>
       <div class="locate-fields">
-        <label>时<input id="locateHours" class="text-input" type="number" min="0" max="999" step="1" value="0" required inputmode="numeric"></label>
-        <label>分<input id="locateMinutes" class="text-input" type="number" min="0" max="59" step="1" value="0" required inputmode="numeric"></label>
-        <label>秒<input id="locateSeconds" class="text-input" type="number" min="0" max="59" step="1" value="0" required inputmode="numeric"></label>
+        <label><input id="locateHours" class="text-input" type="number" min="0" max="999" step="1" value="0" required inputmode="numeric">时</label>
+        <label><input id="locateMinutes" class="text-input" type="number" min="0" max="59" step="1" value="0" required inputmode="numeric">分</label>
+        <label><input id="locateSeconds" class="text-input" type="number" min="0" max="59" step="1" value="0" required inputmode="numeric">秒</label>
       </div>
       <p id="locateError" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions"><button class="button button-quiet dialog-close" type="button">取消</button><button class="button button-primary" type="submit">定位</button></div>
