@@ -222,6 +222,7 @@ svg text { font-family: inherit; font-weight: 700; }
   .seek-section { margin-top: 26px; }
   .seek-control { height: 34px; }
   .seek-control input { height: 34px; }
+  .seek-control input::-webkit-slider-runnable-track { height: 34px; }
   .seek-rail { top: 15px; }
   .seek-control input::-webkit-slider-thumb { margin-top: 9.5px; }
   .main-controls { margin-top: 20px; }

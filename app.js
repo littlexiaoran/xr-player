@@ -944,10 +944,19 @@
   document.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === 'Escape' && playerPanel.classList.contains('is-open') && !document.querySelector('dialog[open]')) closePlayer();
-    const interactive = event.target.closest('input, select, textarea, button, summary, [contenteditable="true"]');
-    if (event.code === 'Space' && !interactive && !document.querySelector('dialog[open]')) {
+    const typing = event.target.closest('input, select, textarea, [contenteditable="true"]');
+    if (typing || document.querySelector('dialog[open]')) return;
+    if (event.code === 'Space') {
       event.preventDefault();
       togglePlayback();
+    }
+    if (event.code === 'ArrowLeft' && currentEntryId) {
+      event.preventDefault();
+      seekBy(-10);
+    }
+    if (event.code === 'ArrowRight' && currentEntryId) {
+      event.preventDefault();
+      seekBy(10);
     }
   });
 
