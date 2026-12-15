@@ -39,17 +39,15 @@
       <div class="brand-mark" aria-hidden="true"><svg><use href="#icon-music"/></svg></div>
       <div class="brand-copy">
         <h1>XR播放器</h1>
-        <p id="librarySummary">XR Player · 本地收听，自动记住进度</p>
       </div>
-      <button class="button button-primary import-trigger" type="button">
-        <svg><use href="#icon-plus"/></svg><span class="import-label">导入音频</span>
+      <button class="button button-primary import-trigger header-import-button" type="button" aria-label="导入音频" title="导入音频">
+        <svg><use href="#icon-plus"/></svg>
       </button>
     </header>
 
     <main class="workspace">
       <section class="library-panel" aria-label="历史音频">
         <div class="library-heading">
-          <h2>历史音频</h2>
           <span id="entryCount">0 个</span>
         </div>
         <div class="library-tools">
@@ -100,6 +98,7 @@
 
         <div id="playerContent" class="player-content" hidden>
           <div id="largeArtwork" class="large-artwork" aria-hidden="true">
+            <img id="largeArtworkImage" class="artwork-image" alt="" hidden>
             <svg><use href="#icon-music"/></svg>
             <div class="artwork-bars"><i></i><i></i><i></i><i></i><i></i></div>
           </div>
@@ -116,7 +115,7 @@
               </div>
               <input id="seekSlider" type="range" min="0" max="1000" value="0" step="1" aria-label="拖动当前播放位置">
             </div>
-            <div class="time-row"><span id="currentTime">0:00</span><span id="remainingTime">-0:00</span></div>
+            <div class="time-row"><span id="currentTime">0:00</span><button id="remainingTime" class="time-toggle" type="button" aria-label="切换为总时长" title="点击切换总时长 / 剩余时间">-0:00</button></div>
           </div>
 
           <div class="main-controls">
@@ -161,7 +160,6 @@
           </div>
 
           <div class="player-actions">
-            <button id="restartButton" class="text-button" type="button"><svg><use href="#icon-restart"/></svg>从头重新播放</button>
             <span id="resumeStatus"><svg><use href="#icon-check"/></svg>已自动记住播放位置</span>
           </div>
         </div>
@@ -171,7 +169,7 @@
 
   <div id="miniPlayer" class="mini-player" hidden>
     <button id="expandPlayerButton" class="mini-track" type="button" aria-label="展开完整播放面板">
-      <span class="mini-artwork"><svg><use href="#icon-music"/></svg></span>
+      <span class="mini-artwork"><img id="miniArtworkImage" class="artwork-image" alt="" hidden><svg><use href="#icon-music"/></svg></span>
       <span class="mini-copy"><strong id="miniTitle"></strong><span id="miniTime">0:00 / 0:00</span></span>
       <svg class="expand-icon"><use href="#icon-chevron-up"/></svg>
     </button>
@@ -203,6 +201,7 @@
   </dialog>
 
   <audio id="audio" preload="metadata"></audio>
+  <script src="vendor/jsmediatags.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

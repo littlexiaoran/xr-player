@@ -23,11 +23,13 @@
     shuffle: readSetting('shuffle', 'false') === 'true',
     speed: Number(readSetting('speed', '1')),
     volume: Number(readSetting('volume', '1')),
-    muted: readSetting('muted', 'false') === 'true'
+    muted: readSetting('muted', 'false') === 'true',
+    timeDisplay: readSetting('timeDisplay', 'remaining')
   };
 
   let db;
   let entries = [];
+  const artworkUrls = new Map();
   let currentEntryId = null;
   let currentObjectUrl = '';
   let loadVersion = 0;
@@ -44,6 +46,7 @@
   if (!Number.isFinite(settings.volume) || settings.volume < 0 || settings.volume > 1) settings.volume = 1;
   if (!['recent', 'added', 'name'].includes(settings.sort)) settings.sort = 'recent';
   if (!['sequence', 'all', 'one'].includes(settings.repeat)) settings.repeat = 'sequence';
+  if (!['remaining', 'total'].includes(settings.timeDisplay)) settings.timeDisplay = 'remaining';
 
   audio.volume = settings.volume;
   audio.muted = settings.muted;
@@ -177,6 +180,18 @@
     return entries.find((entry) => entry.id === currentEntryId) || null;
   }
 
+  function getArtworkUrl(entry) {
+    if (!entry?.artwork) return '';
+    if (!artworkUrls.has(entry.id)) artworkUrls.set(entry.id, URL.createObjectURL(entry.artwork));
+    return artworkUrls.get(entry.id);
+  }
+
+  function releaseArtworkUrl(id) {
+    const url = artworkUrls.get(id);
+    if (url) URL.revokeObjectURL(url);
+    artworkUrls.delete(id);
+  }
+
   function sortedEntries() {
     return [...entries].sort((a, b) => {
       if (settings.sort === 'name') return a.name.localeCompare(b.name, 'zh-CN', { numeric: true });
@@ -201,15 +216,16 @@
   function renderHistory() {
     const visible = visibleEntries();
     $('#entryCount').textContent = `${entries.length} 个`;
-    $('#librarySummary').textContent = entries.length ? `XR Player · ${entries.length} 个音频，各自记住播放位置` : 'XR Player · 本地收听，自动记住进度';
     $('#clearHistoryButton').disabled = entries.length === 0;
     historyList.innerHTML = visible.map((entry) => {
       const duration = entryDuration(entry);
       const progress = entry.completed ? 100 : duration ? Math.min(100, (entry.position / duration) * 100) : 0;
       const isCurrent = entry.id === currentEntryId;
       const isPlaying = isCurrent && !audio.paused && !audio.ended;
+      const artworkUrl = getArtworkUrl(entry);
+      const artwork = artworkUrl ? `<img class="artwork-image" src="${artworkUrl}" alt="">` : '';
       return `<article class="audio-card${isCurrent ? ' is-current' : ''}${isPlaying ? ' is-playing' : ''}" data-entry-id="${entry.id}">
-        <div class="entry-artwork" aria-hidden="true"><svg><use href="#icon-music"/></svg><span class="playing-bars"><i></i><i></i><i></i></span></div>
+        <div class="entry-artwork${artworkUrl ? ' has-artwork' : ''}" aria-hidden="true">${artwork}<svg><use href="#icon-music"/></svg><span class="playing-bars"><i></i><i></i><i></i></span></div>
         <button class="entry-info" type="button" data-action="play" aria-label="${isPlaying ? '暂停' : '播放'} ${escapeHtml(entry.name)}">
           <span class="entry-title" title="${escapeHtml(entry.name)}">${escapeHtml(entry.name)}</span>
           <span class="entry-meta">${entryMeta(entry)}</span>
@@ -258,6 +274,13 @@
     $('#originalFileName').textContent = entry.originalName;
     $('#originalFileName').title = entry.originalName;
     $('#miniTitle').textContent = entry.name;
+    const artworkUrl = getArtworkUrl(entry);
+    $('#largeArtwork').classList.toggle('has-artwork', Boolean(artworkUrl));
+    $('#largeArtworkImage').hidden = !artworkUrl;
+    $('#largeArtworkImage').src = artworkUrl;
+    $('.mini-artwork').classList.toggle('has-artwork', Boolean(artworkUrl));
+    $('#miniArtworkImage').hidden = !artworkUrl;
+    $('#miniArtworkImage').src = artworkUrl;
     updateMediaMetadata(entry);
   }
 
@@ -279,6 +302,12 @@
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
   }
 
+  function updateDurationLabel(duration, position) {
+    const showTotal = settings.timeDisplay === 'total';
+    $('#remainingTime').textContent = showTotal ? formatTime(duration) : `-${formatTime(Math.max(0, duration - position))}`;
+    $('#remainingTime').setAttribute('aria-label', showTotal ? '切换为剩余时间' : '切换为总时长');
+  }
+
   function updateSeekUI() {
     const entry = currentEntry();
     const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : entryDuration(entry);
@@ -288,7 +317,7 @@
     $('#playedFill').style.width = `${fraction * 100}%`;
     $('#miniProgressFill').style.width = `${fraction * 100}%`;
     $('#currentTime').textContent = formatTime(position);
-    $('#remainingTime').textContent = `-${formatTime(Math.max(0, duration - position))}`;
+    updateDurationLabel(duration, position);
     $('#miniTime').textContent = `${formatTime(position)} / ${formatTime(duration)}`;
     seekSlider.disabled = !entry || !duration;
     if (!isScrubbing && !audio.paused) updateMediaPosition(duration, position);
@@ -320,7 +349,13 @@
 
   function updateMediaMetadata(entry) {
     if (!('mediaSession' in navigator) || !globalThis.MediaMetadata) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: entry.name, artist: '本地音频', album: 'XR Player' });
+    const artworkUrl = getArtworkUrl(entry);
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: entry.name,
+      artist: '本地音频',
+      album: 'XR Player',
+      artwork: artworkUrl ? [{ src: artworkUrl, type: entry.artwork.type }] : []
+    });
   }
 
   function showToast(message) {
@@ -352,6 +387,40 @@
     });
   }
 
+  function readEmbeddedArtwork(file) {
+    return new Promise((resolve) => {
+      if (!globalThis.jsmediatags) {
+        resolve(null);
+        return;
+      }
+      let settled = false;
+      const finish = (artwork) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        resolve(artwork);
+      };
+      const timeout = setTimeout(() => finish(null), 8000);
+      try {
+        globalThis.jsmediatags.read(file, {
+          onSuccess: (tag) => {
+            const picture = tag.tags?.picture;
+            if (!picture?.data?.length) {
+              finish(null);
+              return;
+            }
+            const type = typeof picture.format === 'string' && picture.format.startsWith('image/') ? picture.format : 'image/jpeg';
+            const bytes = picture.data instanceof Uint8Array ? picture.data : new Uint8Array(picture.data);
+            finish(new Blob([bytes], { type }));
+          },
+          onError: () => finish(null)
+        });
+      } catch {
+        finish(null);
+      }
+    });
+  }
+
   function setImporting(importing, current = 0, total = 0) {
     isImporting = importing;
     document.querySelectorAll('.import-trigger').forEach((button) => { button.disabled = importing; });
@@ -371,7 +440,7 @@
         const file = files[index];
         setImporting(true, index + 1, files.length);
         try {
-          const duration = await probeDuration(file);
+          const [duration, artwork] = await Promise.all([probeDuration(file), readEmbeddedArtwork(file)]);
           const now = Date.now() + index;
           const entry = {
             id: makeId(),
@@ -380,6 +449,7 @@
             type: file.type,
             size: file.size,
             duration,
+            artwork,
             addedAt: now,
             lastPlayedAt: 0,
             position: 0,
@@ -651,6 +721,7 @@
       try {
         await deleteEntryFromStorage(id);
         entries = entries.filter((item) => item.id !== id);
+        releaseArtworkUrl(id);
         if (wasCurrent) {
           const next = sortedEntries()[0];
           if (next) await loadEntry(next.id);
@@ -770,6 +841,8 @@
       try {
         await clearStorage();
         entries = [];
+        artworkUrls.forEach((url) => URL.revokeObjectURL(url));
+        artworkUrls.clear();
         removeSetting('lastId');
         renderHistory();
         updateStorageEstimate();
@@ -792,7 +865,11 @@
   $('#forwardButton').addEventListener('click', () => seekBy(10));
   $('#miniRewindButton').addEventListener('click', () => seekBy(-10));
   $('#miniForwardButton').addEventListener('click', () => seekBy(10));
-  $('#restartButton').addEventListener('click', () => currentEntryId && loadEntry(currentEntryId, { autoplay: true, restart: true }));
+  $('#remainingTime').addEventListener('click', () => {
+    settings.timeDisplay = settings.timeDisplay === 'remaining' ? 'total' : 'remaining';
+    writeSetting('timeDisplay', settings.timeDisplay);
+    updateSeekUI();
+  });
   $('#expandPlayerButton').addEventListener('click', openPlayer);
   $('#closePlayerButton').addEventListener('click', closePlayer);
   $('#renameCurrentButton').addEventListener('click', () => currentEntryId && openRename(currentEntryId));
@@ -811,7 +888,7 @@
     $('#playedFill').style.width = `${Number(seekSlider.value) / 10}%`;
     $('#miniProgressFill').style.width = `${Number(seekSlider.value) / 10}%`;
     $('#currentTime').textContent = formatTime(scrubValue);
-    $('#remainingTime').textContent = `-${formatTime(Math.max(0, duration - scrubValue))}`;
+    updateDurationLabel(duration, scrubValue);
     $('#miniTime').textContent = `${formatTime(scrubValue)} / ${formatTime(duration)}`;
   });
   seekSlider.addEventListener('change', () => {
@@ -940,6 +1017,7 @@
   window.addEventListener('pagehide', savePosition);
   window.addEventListener('beforeunload', () => {
     if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+    artworkUrls.forEach((url) => URL.revokeObjectURL(url));
   });
   document.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
