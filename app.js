@@ -1240,7 +1240,17 @@
     timerDialog.close();
   });
 
-  seekSlider.addEventListener('pointerdown', startScrubbing);
+  seekSlider.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse') {
+      startScrubbing(event);
+      return;
+    }
+    event.preventDefault();
+    if (!startScrubbing(event)) return;
+    activeSeekMarker = { time: null, x: event.clientX, y: event.clientY, moved: false };
+    seekSlider.setPointerCapture(event.pointerId);
+    updateMarkerSeek(event);
+  });
   seekSlider.addEventListener('input', () => {
     if (suppressSeekChange) return;
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
@@ -1514,13 +1524,14 @@
   });
   document.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === 'Escape' && playerPanel.classList.contains('is-open') && !document.querySelector('dialog[open]')) closePlayer();
-    const typing = event.target.closest('input, select, textarea, [contenteditable="true"]');
-    if (typing || document.querySelector('dialog[open]')) return;
     if (event.code === 'Space') {
       event.preventDefault();
       togglePlayback();
+      return;
     }
+    if (event.key === 'Escape' && playerPanel.classList.contains('is-open') && !document.querySelector('dialog[open]')) closePlayer();
+    const typing = event.target.closest('input, select, textarea, [contenteditable="true"]');
+    if (typing || document.querySelector('dialog[open]')) return;
     if (event.code === 'ArrowLeft' && currentEntryId) {
       event.preventDefault();
       seekBy(-10);
@@ -1529,7 +1540,7 @@
       event.preventDefault();
       seekBy(10);
     }
-  });
+  }, true);
 
   if ('mediaSession' in navigator) {
     const handlers = {
