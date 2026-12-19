@@ -33,6 +33,7 @@
     <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="icon-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></symbol>
+    <symbol id="icon-marker" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4V3Z"/></symbol>
   </svg>
 
   <div class="app-shell">
@@ -120,6 +121,9 @@
                 <div id="playedFill" class="played-fill"></div>
               </div>
               <input id="seekSlider" type="range" min="0" max="1000" value="0" step="1" aria-label="拖动当前播放位置">
+              <div id="markerDots" class="marker-dots"></div>
+              <div class="seek-thumb-layer" aria-hidden="true"><div id="seekThumb" class="seek-thumb"></div></div>
+              <div id="markerTooltip" class="marker-tooltip" role="tooltip" hidden></div>
             </div>
             <div class="time-row"><span id="currentTime">0:00</span><button id="remainingTime" class="time-toggle" type="button" aria-label="切换为总时长" title="点击切换总时长 / 剩余时间">-0:00</button></div>
           </div>
@@ -169,8 +173,23 @@
             <button id="timerButton" class="button button-quiet" type="button" aria-label="设置定时关闭" title="定时关闭">
               <svg><use href="#icon-timer"/></svg><span id="timerButtonLabel">定时关闭</span>
             </button>
-            <span id="resumeStatus"><svg><use href="#icon-check"/></svg>已自动记住播放位置</span>
+            <button id="addMarkerButton" class="button button-quiet" type="button">
+              <svg><use href="#icon-marker"/></svg><span>添加标记</span>
+            </button>
           </div>
+
+          <section class="marker-section" aria-label="时间标记">
+            <div class="marker-header">
+              <button id="markerListToggle" class="marker-list-toggle" type="button" aria-expanded="true" aria-controls="markerListContent">
+                <svg><use href="#icon-chevron-up"/></svg><span>标记 <span id="markerCount">0</span></span>
+              </button>
+              <button id="clearMarkersButton" class="text-button" type="button" hidden>清空</button>
+            </div>
+            <div id="markerListContent">
+              <div id="markerList" class="marker-list"></div>
+              <p id="markerEmpty">还没有标记</p>
+            </div>
+          </section>
         </div>
       </section>
     </main>
@@ -234,6 +253,35 @@
       </div>
       <p id="locateError" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions"><button class="button button-quiet dialog-close" type="button">取消</button><button class="button button-primary" type="submit">定位</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="markerDialog" class="dialog">
+    <form id="markerForm">
+      <div class="dialog-heading"><h2>编辑标记</h2><button class="icon-button dialog-close" type="button" aria-label="关闭"><svg><use href="#icon-x"/></svg></button></div>
+      <label class="field-label" for="markerNameInput">标记名称</label>
+      <input id="markerNameInput" class="text-input" type="text" maxlength="80" required autocomplete="off">
+      <div class="marker-time-fields">
+        <div class="marker-time-heading"><span class="field-label">标记时间</span><button id="markerCurrentTimeButton" class="text-button" type="button">移到当前时间</button></div>
+        <div class="locate-fields">
+          <label><input id="markerHours" class="text-input" type="number" min="0" max="999" step="1" value="0" required inputmode="numeric">时</label>
+          <label><input id="markerMinutes" class="text-input" type="number" min="0" max="59" step="1" value="0" required inputmode="numeric">分</label>
+          <label><input id="markerSeconds" class="text-input" type="number" min="0" max="59" step="1" value="0" required inputmode="numeric">秒</label>
+        </div>
+      </div>
+      <fieldset class="marker-color-field">
+        <legend class="field-label">标记颜色</legend>
+        <div class="marker-color-options">
+          <input id="markerColorRed" type="radio" name="markerColor" value="#e77777" checked><label for="markerColorRed" title="红色" aria-label="红色" style="--swatch-color:#e77777"></label>
+          <input id="markerColorOrange" type="radio" name="markerColor" value="#dfa060"><label for="markerColorOrange" title="橙色" aria-label="橙色" style="--swatch-color:#dfa060"></label>
+          <input id="markerColorYellow" type="radio" name="markerColor" value="#d6bf62"><label for="markerColorYellow" title="黄色" aria-label="黄色" style="--swatch-color:#d6bf62"></label>
+          <input id="markerColorGreen" type="radio" name="markerColor" value="#70b98a"><label for="markerColorGreen" title="绿色" aria-label="绿色" style="--swatch-color:#70b98a"></label>
+          <input id="markerColorBlue" type="radio" name="markerColor" value="#72a0dc"><label for="markerColorBlue" title="蓝色" aria-label="蓝色" style="--swatch-color:#72a0dc"></label>
+          <input id="markerColorPurple" type="radio" name="markerColor" value="#ae88d2"><label for="markerColorPurple" title="紫色" aria-label="紫色" style="--swatch-color:#ae88d2"></label>
+        </div>
+      </fieldset>
+      <p id="markerError" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions marker-dialog-actions"><button id="deleteMarkerButton" class="button button-quiet" type="button">删除标记</button><button class="button button-quiet dialog-close" type="button">取消</button><button class="button button-primary" type="submit">保存</button></div>
     </form>
   </dialog>
 

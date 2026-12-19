@@ -145,9 +145,16 @@ svg text { font-family: inherit; font-weight: 700; }
 .seek-control input { position: absolute; inset: 0; width: 100%; height: 30px; margin: 0; appearance: none; -webkit-appearance: none; border: 0; outline: 0; background: transparent; cursor: pointer; touch-action: none; }
 .seek-control input::-webkit-slider-runnable-track { height: 30px; background: transparent; }
 .seek-control input::-moz-range-track { height: 30px; background: transparent; }
-.seek-control input::-webkit-slider-thumb { width: 15px; height: 15px; margin-top: 7.5px; appearance: none; -webkit-appearance: none; border: 0; border-radius: 50%; background: #f2f2f2; }
-.seek-control input::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: 50%; background: #f2f2f2; }
-.seek-control input:focus-visible::-webkit-slider-thumb { outline: 3px solid #777; outline-offset: 3px; }
+.seek-control input::-webkit-slider-thumb { width: 15px; height: 15px; margin-top: 7.5px; appearance: none; -webkit-appearance: none; border: 0; border-radius: 50%; background: transparent; }
+.seek-control input::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: 50%; background: transparent; }
+.marker-dots { position: absolute; z-index: 2; inset: 0 7.5px; pointer-events: none; }
+.marker-dot { position: absolute; top: 15px; width: 14px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; touch-action: none; transform: translate(-50%, -50%); }
+.marker-dot::before { content: ''; display: block; width: 7px; height: 7px; margin: auto; border-radius: 50%; background: var(--marker-color); }
+.marker-dot:focus-visible::before { outline: 2px solid #777777; outline-offset: 2px; }
+.seek-thumb-layer { position: absolute; z-index: 3; inset: 0 7.5px; pointer-events: none; }
+.seek-thumb { position: absolute; top: 15px; left: 0; width: 15px; height: 15px; border-radius: 50%; background: #f2f2f2; transform: translate(-50%, -50%); }
+.seek-control input:focus-visible ~ .seek-thumb-layer .seek-thumb { outline: 3px solid #777777; outline-offset: 3px; }
+.marker-tooltip { position: absolute; z-index: 4; top: 2px; max-width: min(220px, 70vw); padding: 5px 8px; overflow: hidden; border: 1px solid #555555; border-radius: 8px; corner-shape: squircle; background: #3a3a3a; color: var(--text); font-size: 12px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; user-select: none; transform: translate(-50%, -100%); }
 .time-row { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .time-toggle { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
 .time-toggle:hover { color: var(--text); }
@@ -170,11 +177,26 @@ svg text { font-family: inherit; font-weight: 700; }
 .speed-control { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .speed-control select { height: 34px; padding: 0 7px; border: 1px solid var(--border); border-radius: 10px; corner-shape: squircle; background: var(--raised); color: var(--text); }
 .player-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 18px; }
-#resumeStatus { display: inline-flex; align-items: center; gap: 5px; color: var(--subtle); font-size: 11px; white-space: nowrap; }
-#resumeStatus svg { width: 14px; height: 14px; }
-#timerButton { min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 500; }
+#timerButton, #addMarkerButton { min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 500; }
 #timerButton span { font-variant-numeric: tabular-nums; }
 #timerButton.is-active { background: var(--control-hover); color: var(--text); }
+.marker-section { width: 100%; margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--border); }
+.marker-header { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.marker-list-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; }
+.marker-list-toggle:hover { color: var(--text); }
+.marker-list-toggle svg { width: 15px; height: 15px; transition: transform 120ms ease; }
+.marker-list-toggle.is-collapsed svg { transform: rotate(180deg); }
+#markerListContent { padding-top: 8px; }
+.marker-list { display: grid; gap: 7px; }
+.marker-entry { display: flex; align-items: center; min-height: 48px; border: 1px solid transparent; border-radius: 12px; corner-shape: squircle; background: #353535; }
+.marker-entry.is-past { background: #2b2b2b; }
+.marker-jump { display: flex; align-items: center; flex: 1; gap: 9px; min-width: 0; min-height: 46px; padding: 0 8px 0 12px; border: 0; background: transparent; text-align: left; }
+.marker-list-dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--marker-color); }
+.marker-name { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.marker-time { color: #c7c7c7; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.marker-edit-button { width: 36px; height: 36px; margin-right: 5px; }
+.marker-edit-button svg { width: 16px; height: 16px; }
+#markerEmpty { margin: 8px 0; color: var(--subtle); font-size: 12px; text-align: center; }
 .mobile-only { display: none; }
 
 .mini-player { position: fixed; z-index: 30; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; display: flex; align-items: center; min-height: 70px; padding: 10px 12px 12px; border: 1px solid #484848; border-radius: 19px; corner-shape: squircle; background: #2c2c2c; }
@@ -213,6 +235,18 @@ svg text { font-family: inherit; font-weight: 700; }
 .locate-fields label { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
 .locate-fields .text-input { min-width: 0; text-align: center; }
 .dialog .form-error { margin-bottom: 0; color: #eeeeee; }
+.marker-time-fields { margin-top: 18px; }
+.marker-time-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.marker-time-heading .field-label { margin-bottom: 0; }
+.marker-time-heading .text-button { flex: 0 0 auto; font-size: 12px; }
+.marker-color-field { margin: 18px 0 0; padding: 0; border: 0; }
+.marker-color-options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); justify-items: center; gap: 6px; padding: 4px 2px; }
+.marker-color-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.marker-color-options label { width: 26px; height: 26px; border: 3px solid #292929; border-radius: 50%; background: var(--swatch-color); cursor: pointer; }
+.marker-color-options input:checked + label, .marker-color-options input:focus-visible + label { outline: 2px solid var(--text); outline-offset: 2px; }
+.marker-dialog-actions { gap: 7px; }
+.marker-dialog-actions .button { padding: 0 12px; }
+.marker-dialog-actions #deleteMarkerButton { margin-right: auto; }
 
 @media (max-width: 799px) {
   .app-shell { padding: 20px 14px calc(120px + env(safe-area-inset-bottom)); }
@@ -246,6 +280,7 @@ svg text { font-family: inherit; font-weight: 700; }
   .seek-control input::-webkit-slider-runnable-track { height: 4px; }
   .seek-rail { top: 15px; }
   .seek-control input::-webkit-slider-thumb { margin-top: -5.5px; }
+  .marker-dot, .seek-thumb { top: 17px; }
   .main-controls { margin-top: 20px; }
   .sound-controls { margin-top: 20px; }
   .player-empty { min-height: 75vh; }

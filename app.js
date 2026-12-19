@@ -14,10 +14,12 @@
   const confirmDialog = $('#confirmDialog');
   const timerDialog = $('#timerDialog');
   const locateDialog = $('#locateDialog');
+  const markerDialog = $('#markerDialog');
 
   const DB_NAME = 'xr-player';
   const STORE_ENTRIES = 'entries';
   const STORE_FILES = 'files';
+  const MARKER_COLORS = ['#e77777', '#dfa060', '#d6bf62', '#70b98a', '#72a0dc', '#ae88d2'];
   const settings = {
     lastId: readSetting('lastId', ''),
     sort: readSetting('sort', 'recent'),
@@ -40,6 +42,8 @@
   let scrubValue = 0;
   let scrubOrigin = 0;
   let activeSeekPointer = null;
+  let activeSeekMarker = null;
+  let suppressMarkerClick = false;
   let suppressSeekChange = false;
   let seekUndoStack = [];
   let lastPositionSave = 0;
@@ -47,6 +51,8 @@
   let isImporting = false;
   let renameEntryId = null;
   let confirmCallback = null;
+  let editingMarkerId = null;
+  let markersCollapsed = false;
   let sleepTimerEnd = 0;
   let sleepTimerInterval = 0;
 
@@ -276,6 +282,7 @@
     $('#playerContent').hidden = !entry;
     $('#miniPlayer').hidden = !entry;
     $('#renameCurrentButton').disabled = !entry;
+    renderMarkers();
     if (!entry) return;
     $('#currentTitle').textContent = entry.name;
     $('#currentTitle').title = entry.name;
@@ -323,12 +330,136 @@
     const fraction = duration > 0 ? Math.min(1, Math.max(0, position / duration)) : 0;
     if (!isScrubbing) seekSlider.value = String(Math.round(fraction * 1000));
     $('#playedFill').style.width = `${fraction * 100}%`;
+    $('#seekThumb').style.left = `${fraction * 100}%`;
     $('#miniProgressFill').style.width = `${fraction * 100}%`;
     $('#currentTime').textContent = formatTime(position);
     updateDurationLabel(duration, position);
     $('#miniTime').textContent = `${formatTime(position)} / ${formatTime(duration)}`;
     seekSlider.disabled = !entry || !duration;
+    $('#addMarkerButton').disabled = !entry || !duration;
+    updateMarkerPlaybackState(position);
     if (!isScrubbing && !audio.paused) updateMediaPosition(duration, position);
+  }
+
+  function markersFor(entry) {
+    return Array.isArray(entry?.markers) ? entry.markers : [];
+  }
+
+  function markerColor(color) {
+    return MARKER_COLORS.includes(color) ? color : MARKER_COLORS[0];
+  }
+
+  function hideMarkerTooltip() {
+    $('#markerTooltip').hidden = true;
+  }
+
+  function showMarkerTooltip(dot) {
+    const marker = markersFor(currentEntry()).find((item) => item.id === dot.dataset.markerId);
+    if (!marker || isScrubbing) return;
+    const tooltip = $('#markerTooltip');
+    const dots = $('#markerDots');
+    tooltip.textContent = marker.name;
+    tooltip.style.left = `${dots.offsetLeft + dot.offsetLeft}px`;
+    tooltip.hidden = false;
+  }
+
+  function markerPlaybackPosition() {
+    if (isScrubbing) return scrubValue;
+    if (Number.isFinite(audio.currentTime)) return audio.currentTime;
+    return currentEntry()?.position || 0;
+  }
+
+  function updateMarkerPlaybackState(position = markerPlaybackPosition()) {
+    const markers = markersFor(currentEntry());
+    document.querySelectorAll('#markerList .marker-entry').forEach((row) => {
+      const marker = markers.find((item) => item.id === row.dataset.markerId);
+      row.classList.toggle('is-past', Boolean(marker && marker.time <= position));
+    });
+  }
+
+  function renderMarkers() {
+    hideMarkerTooltip();
+    const entry = currentEntry();
+    const markers = [...markersFor(entry)].sort((a, b) => a.time - b.time);
+    const duration = entryDuration(entry);
+    const position = markerPlaybackPosition();
+    $('#markerCount').textContent = String(markers.length);
+    $('#clearMarkersButton').hidden = markers.length === 0;
+    $('#markerEmpty').hidden = markers.length > 0;
+    $('#markerListContent').hidden = markersCollapsed;
+    $('#markerListToggle').classList.toggle('is-collapsed', markersCollapsed);
+    $('#markerListToggle').setAttribute('aria-expanded', String(!markersCollapsed));
+    $('#markerList').innerHTML = markers.map((marker) => {
+      const color = markerColor(marker.color);
+      const name = escapeHtml(marker.name);
+      return `<article class="marker-entry${marker.time <= position ? ' is-past' : ''}" data-marker-id="${marker.id}" style="--marker-color:${color}">
+        <button class="marker-jump" type="button" data-marker-action="jump" aria-label="跳转到标记 ${name}">
+          <span class="marker-list-dot"></span><span class="marker-name" title="${name}">${name}</span><span class="marker-time">${formatTime(marker.time)}</span>
+        </button>
+        <button class="icon-button marker-edit-button" type="button" data-marker-action="edit" aria-label="编辑标记 ${name}" title="编辑标记"><svg><use href="#icon-edit"/></svg></button>
+      </article>`;
+    }).join('');
+    $('#markerDots').innerHTML = entry && duration ? markers.map((marker) => {
+      const color = markerColor(marker.color);
+      const name = escapeHtml(marker.name);
+      const left = Math.min(100, Math.max(0, marker.time / duration * 100));
+      return `<button class="marker-dot" type="button" data-marker-action="jump" data-marker-id="${marker.id}" style="left:${left}%;--marker-color:${color}" aria-label="跳转到标记 ${name}，${formatTime(marker.time)}"></button>`;
+    }).join('') : '';
+  }
+
+  async function addCurrentMarker() {
+    const entry = currentEntry();
+    const duration = entryDuration(entry);
+    if (!entry || !duration || !Number.isFinite(audio.currentTime)) return;
+    const time = Math.max(0, Math.floor(audio.currentTime));
+    const markers = markersFor(entry);
+    if (markers.some((marker) => marker.time === time)) {
+      showToast('该时间已有标记');
+      return;
+    }
+    const color = MARKER_COLORS[markers.length % MARKER_COLORS.length];
+    const marker = { id: makeId(), time, name: formatTime(time), color };
+    entry.markers = [...markers, marker];
+    $('#addMarkerButton').disabled = true;
+    try {
+      await saveEntry(entry);
+      renderMarkers();
+      showToast(`已添加标记 ${formatTime(time)}`);
+    } catch (error) {
+      entry.markers = markers;
+      console.error('保存标记失败', error);
+      showToast('保存标记失败，请重试');
+    } finally {
+      updateSeekUI();
+    }
+  }
+
+  function openMarkerEditor(markerId) {
+    const marker = markersFor(currentEntry()).find((item) => item.id === markerId);
+    if (!marker) return;
+    editingMarkerId = markerId;
+    $('#markerNameInput').value = marker.name;
+    $('#markerHours').value = String(Math.floor(marker.time / 3600));
+    $('#markerMinutes').value = String(Math.floor((marker.time % 3600) / 60));
+    $('#markerSeconds').value = String(marker.time % 60);
+    const color = markerColor(marker.color);
+    document.querySelectorAll('input[name="markerColor"]').forEach((input) => {
+      input.checked = input.value === color;
+    });
+    $('#markerNameInput').setCustomValidity('');
+    $('#markerError').hidden = true;
+    markerDialog.showModal();
+    $('#markerNameInput').focus();
+  }
+
+  function handleMarkerAction(event) {
+    const button = event.target.closest('[data-marker-action]');
+    if (!button) return;
+    const markerId = button.dataset.markerId || button.closest('[data-marker-id]')?.dataset.markerId;
+    const marker = markersFor(currentEntry()).find((item) => item.id === markerId);
+    if (!marker) return;
+    if (button.dataset.markerAction === 'edit') openMarkerEditor(marker.id);
+    if (button.dataset.markerAction === 'jump') seekTo(marker.time);
   }
 
   function updateBufferedUI() {
@@ -458,6 +589,7 @@
             size: file.size,
             duration,
             artwork,
+            markers: [],
             addedAt: now,
             lastPlayedAt: 0,
             position: 0,
@@ -608,6 +740,30 @@
     $('#undoSeekButton').disabled = seekUndoStack.length === 0;
   }
 
+  function startScrubbing(event) {
+    const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+    if (!duration) return false;
+    hideMarkerTooltip();
+    isScrubbing = true;
+    activeSeekPointer = event.pointerId;
+    activeSeekMarker = null;
+    scrubOrigin = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+    scrubValue = Number(seekSlider.value) / 1000 * duration;
+    updateSeekActions();
+    return true;
+  }
+
+  function updateMarkerSeek(event) {
+    if (!activeSeekMarker || !isScrubbing || event.pointerId !== activeSeekPointer) return;
+    if (Math.abs(event.clientX - activeSeekMarker.x) > 3 || Math.abs(event.clientY - activeSeekMarker.y) > 3) {
+      activeSeekMarker.moved = true;
+    }
+    const rect = seekSlider.getBoundingClientRect();
+    const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left - 7.5) / Math.max(1, rect.width - 15)));
+    seekSlider.value = String(Math.round(fraction * 1000));
+    seekSlider.dispatchEvent(new Event('input'));
+  }
+
   function clearSeekUndo() {
     seekUndoStack = [];
     $('#undoSeekButton').disabled = true;
@@ -642,6 +798,7 @@
   function finishScrubbing() {
     isScrubbing = false;
     activeSeekPointer = null;
+    activeSeekMarker = null;
     clearSeekActionTarget();
     updateSeekActions();
   }
@@ -1004,6 +1161,65 @@
     writeSetting('timeDisplay', settings.timeDisplay);
     updateSeekUI();
   });
+  $('#addMarkerButton').addEventListener('click', addCurrentMarker);
+  $('#markerList').addEventListener('click', handleMarkerAction);
+  $('#markerCurrentTimeButton').addEventListener('click', () => {
+    if (!Number.isFinite(audio.currentTime)) return;
+    const time = Math.max(0, Math.floor(audio.currentTime));
+    $('#markerHours').value = String(Math.floor(time / 3600));
+    $('#markerMinutes').value = String(Math.floor((time % 3600) / 60));
+    $('#markerSeconds').value = String(time % 60);
+    $('#markerError').hidden = true;
+    $('#markerForm').requestSubmit();
+  });
+  $('#markerDots').addEventListener('click', (event) => {
+    if (suppressMarkerClick) {
+      event.preventDefault();
+      suppressMarkerClick = false;
+      return;
+    }
+    handleMarkerAction(event);
+  });
+  $('#markerDots').addEventListener('mouseover', (event) => {
+    const dot = event.target.closest('.marker-dot');
+    if (dot) showMarkerTooltip(dot);
+  });
+  $('#markerDots').addEventListener('mouseout', (event) => {
+    const dot = event.target.closest('.marker-dot');
+    if (dot && !dot.contains(event.relatedTarget)) hideMarkerTooltip();
+  });
+  $('#markerDots').addEventListener('pointerdown', (event) => {
+    const dot = event.target.closest('.marker-dot');
+    const marker = dot && markersFor(currentEntry()).find((item) => item.id === dot.dataset.markerId);
+    if (!marker || event.button !== 0 || !event.isPrimary || !startScrubbing(event)) return;
+    event.preventDefault();
+    suppressMarkerClick = true;
+    activeSeekMarker = { time: marker.time, x: event.clientX, y: event.clientY, moved: false };
+    dot.setPointerCapture(event.pointerId);
+  });
+  $('#markerListToggle').addEventListener('click', () => {
+    markersCollapsed = !markersCollapsed;
+    $('#markerListContent').hidden = markersCollapsed;
+    $('#markerListToggle').classList.toggle('is-collapsed', markersCollapsed);
+    $('#markerListToggle').setAttribute('aria-expanded', String(!markersCollapsed));
+  });
+  $('#clearMarkersButton').addEventListener('click', () => {
+    const entry = currentEntry();
+    if (!entry || !markersFor(entry).length) return;
+    openConfirm('清空全部标记？', '只会删除当前音频条目的全部标记，不影响音频和其他条目。', '全部清空', async () => {
+      const previous = markersFor(entry);
+      entry.markers = [];
+      try {
+        await saveEntry(entry);
+        renderMarkers();
+        showToast('已清空当前音频的标记');
+      } catch (error) {
+        entry.markers = previous;
+        console.error('清空标记失败', error);
+        showToast('清空标记失败，请重试');
+      }
+    });
+  });
   $('#expandPlayerButton').addEventListener('click', openPlayer);
   $('#closePlayerButton').addEventListener('click', closePlayer);
   $('#renameCurrentButton').addEventListener('click', () => currentEntryId && openRename(currentEntryId));
@@ -1023,25 +1239,19 @@
     timerDialog.close();
   });
 
-  seekSlider.addEventListener('pointerdown', (event) => {
-    const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
-    if (!duration) return;
-    isScrubbing = true;
-    activeSeekPointer = event.pointerId;
-    scrubOrigin = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
-    scrubValue = Number(seekSlider.value) / 1000 * duration;
-    updateSeekActions();
-  });
+  seekSlider.addEventListener('pointerdown', startScrubbing);
   seekSlider.addEventListener('input', () => {
     if (suppressSeekChange) return;
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
     if (!duration) return;
     scrubValue = Number(seekSlider.value) / 1000 * duration;
     $('#playedFill').style.width = `${Number(seekSlider.value) / 10}%`;
+    $('#seekThumb').style.left = `${Number(seekSlider.value) / 10}%`;
     $('#miniProgressFill').style.width = `${Number(seekSlider.value) / 10}%`;
     $('#currentTime').textContent = formatTime(scrubValue);
     updateDurationLabel(duration, scrubValue);
     $('#miniTime').textContent = `${formatTime(scrubValue)} / ${formatTime(duration)}`;
+    updateMarkerPlaybackState(scrubValue);
   });
   seekSlider.addEventListener('change', () => {
     if (suppressSeekChange) return;
@@ -1049,10 +1259,12 @@
     if (!duration) return;
     seekTo(Number(seekSlider.value) / 1000 * duration);
   });
+  document.addEventListener('pointermove', updateMarkerSeek, true);
   document.addEventListener('pointermove', updateSeekActionTarget, true);
   document.addEventListener('pointerup', (event) => {
     if (!isScrubbing || event.pointerId !== activeSeekPointer) return;
     const action = seekActionAtPoint(event.clientX, event.clientY);
+    const markerTime = activeSeekMarker && !activeSeekMarker.moved ? activeSeekMarker.time : null;
     suppressSeekChange = true;
     event.preventDefault();
     if (action === 'cancel') {
@@ -1065,15 +1277,17 @@
       cancelScrubbing();
       undoSeek();
     } else {
-      seekTo(scrubValue, { undoPosition: scrubOrigin });
+      seekTo(markerTime === null ? scrubValue : markerTime, { undoPosition: scrubOrigin });
     }
     setTimeout(() => {
       suppressSeekChange = false;
+      suppressMarkerClick = false;
     }, 0);
   }, true);
   document.addEventListener('pointercancel', (event) => {
     if (!isScrubbing || event.pointerId !== activeSeekPointer) return;
     suppressSeekChange = true;
+    suppressMarkerClick = false;
     cancelScrubbing();
     setTimeout(() => {
       suppressSeekChange = false;
@@ -1126,7 +1340,10 @@
       startPlayback();
     }
   });
-  audio.addEventListener('durationchange', updateSeekUI);
+  audio.addEventListener('durationchange', () => {
+    updateSeekUI();
+    renderMarkers();
+  });
   audio.addEventListener('progress', updateBufferedUI);
   audio.addEventListener('timeupdate', () => {
     if (!isScrubbing) {
@@ -1202,6 +1419,72 @@
       $('#locateError').hidden = true;
     });
   });
+  $('#markerForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const entry = currentEntry();
+    const marker = markersFor(entry).find((item) => item.id === editingMarkerId);
+    if (!entry || !marker) {
+      markerDialog.close();
+      return;
+    }
+    const name = $('#markerNameInput').value.trim();
+    if (!name) {
+      $('#markerNameInput').setCustomValidity('请输入标记名称');
+      $('#markerNameInput').reportValidity();
+      return;
+    }
+    const time = Number($('#markerHours').value) * 3600 + Number($('#markerMinutes').value) * 60 + Number($('#markerSeconds').value);
+    const duration = entryDuration(entry);
+    if (!duration || time > duration) {
+      $('#markerError').textContent = `标记时间不能超过音频总时长 ${formatTime(duration)}`;
+      $('#markerError').hidden = false;
+      return;
+    }
+    if (markersFor(entry).some((item) => item.id !== marker.id && item.time === time)) {
+      $('#markerError').textContent = '该时间已有其他标记';
+      $('#markerError').hidden = false;
+      return;
+    }
+    const previous = { name: marker.name, time: marker.time, color: marker.color };
+    marker.name = name;
+    marker.time = time;
+    marker.color = document.querySelector('input[name="markerColor"]:checked')?.value || MARKER_COLORS[0];
+    try {
+      await saveEntry(entry);
+      markerDialog.close();
+      renderMarkers();
+      showToast('标记已更新');
+    } catch (error) {
+      Object.assign(marker, previous);
+      console.error('更新标记失败', error);
+      showToast('更新标记失败，请重试');
+    }
+  });
+  document.querySelectorAll('#markerForm input').forEach((input) => {
+    input.addEventListener('input', () => {
+      $('#markerError').hidden = true;
+      $('#markerNameInput').setCustomValidity('');
+    });
+  });
+  $('#deleteMarkerButton').addEventListener('click', async () => {
+    const entry = currentEntry();
+    const markers = markersFor(entry);
+    if (!entry || !markers.some((marker) => marker.id === editingMarkerId)) {
+      markerDialog.close();
+      return;
+    }
+    entry.markers = markers.filter((marker) => marker.id !== editingMarkerId);
+    try {
+      await saveEntry(entry);
+      markerDialog.close();
+      renderMarkers();
+      showToast('标记已删除');
+    } catch (error) {
+      entry.markers = markers;
+      console.error('删除标记失败', error);
+      showToast('删除标记失败，请重试');
+    }
+  });
   document.querySelectorAll('.dialog-close').forEach((button) => {
     button.addEventListener('click', () => button.closest('dialog').close());
   });
@@ -1211,7 +1494,7 @@
     confirmDialog.close();
     if (callback) await callback();
   });
-  [renameDialog, confirmDialog, timerDialog, locateDialog].forEach((dialog) => {
+  [renameDialog, confirmDialog, timerDialog, locateDialog, markerDialog].forEach((dialog) => {
     dialog.addEventListener('click', (event) => {
       if (event.target !== dialog) return;
       const rect = dialog.getBoundingClientRect();
