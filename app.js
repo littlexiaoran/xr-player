@@ -736,6 +736,7 @@
 
   function updateSeekActions() {
     $('#trackHeading').classList.toggle('is-scrubbing', isScrubbing);
+    $('.seek-control').classList.toggle('is-scrubbing', isScrubbing);
     $('#seekActions').hidden = !isScrubbing;
     $('#undoSeekButton').disabled = seekUndoStack.length === 0;
   }
