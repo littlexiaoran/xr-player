@@ -759,7 +759,7 @@
       activeSeekMarker.moved = true;
     }
     const rect = seekSlider.getBoundingClientRect();
-    const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left - 7.5) / Math.max(1, rect.width - 15)));
+    const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left - 2) / Math.max(1, rect.width - 4)));
     seekSlider.value = String(Math.round(fraction * 1000));
     seekSlider.dispatchEvent(new Event('input'));
   }
